@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>생명과학 실험실 - 혈액형 판별 키트 결과 공유</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- LZ-String (URL 길이 최소화 압축 라이브러리) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* 응집 반응 시각적 표현 (붉은 알갱이 뭉침 vs 고른 액체) */
+        .agglutinated-dots {
+            background-image: radial-gradient(#dc2626 2.5px, transparent 2.5px), radial-gradient(#b91c1c 2px, #fee2e2 2px);
+            background-size: 13px 13px;
+            background-position: 0 0, 6.5px 6.5px;
+        }
+        .smooth-liquid {
+            background: radial-gradient(circle at center, #fca5a5 0%, #f87171 100%);
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 (딥 네이비 + 레드 포인트) -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-md shadow-rose-950/50 shrink-0">
+                    <i data-lucide="droplet" class="w-6 h-6 fill-current"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-black text-base sm:text-xl tracking-tight leading-none">혈액형 판별 실험실</h1>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            별도 로그인 없이 바로 사용 가능
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">항원-항체 응집 반응 기록 및 학급 통계 보드</p>
+                </div>
+            </div>
+
+            <!-- 상단 도구 버튼 모음 -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button id="btn-share-board" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-xs transition-all shadow-sm" title="현재 보드에 모인 전체 결과를 링크 하나로 공유">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                    <span>현재 학급 보드 링크 복사</span>
+                </button>
+                <button id="btn-open-principle" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors border border-slate-700">
+                    <i data-lucide="book-open" class="w-3.5 h-3.5 text-rose-400"></i>
+                    <span class="hidden sm:inline">실험 원리 보기</span>
+                    <span class="sm:hidden">원리</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 영역 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- URL에서 새 데이터가 자동 병합되었을 때 상단 알림 배너 -->
+    <div id="import-banner" class="hidden bg-emerald-600 text-white text-xs sm:text-sm font-bold py-2.5 px-4 shadow-sm">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                <span id="import-banner-text">공유 링크에서 전달된 실험 결과가 학급 보드에 합산되었습니다!</span>
+            </div>
+            <button id="btn-close-banner" class="p-1 hover:bg-emerald-700 rounded-lg">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- 모바일 뷰 전환 탭 -->
+        <div class="flex lg:hidden bg-slate-200/80 p-1 rounded-xl mb-6">
+            <button id="tab-write" class="flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all flex items-center justify-center gap-1.5">
+                <i data-lucide="edit-3" class="w-4 h-4 text-rose-600"></i>
+                <span>실험 결과 입력</span>
+            </button>
+            <button id="tab-board" class="flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5">
+                <i data-lucide="bar-chart-2" class="w-4 h-4 text-rose-600"></i>
+                <span>학급 보드·통계</span>
+                <span id="mobile-count-badge" class="ml-1 px-1.5 py-0.5 text-xs bg-rose-600 text-white rounded-full">0</span>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+
+            <!-- 왼쪽 컬럼 (5칸): 학생 실험 결과 입력 폼 + 공유 링크 생성 카드 -->
+            <section id="section-form" class="lg:col-span-5 space-y-5">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-6 bg-rose-600 rounded-full"></span>
+                            <h2 class="text-lg font-extrabold text-slate-900">내 실험 결과 기록</h2>
+                        </div>
+                        <span class="text-[11px] font-bold px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg">0.1초 즉시 기록</span>
+                    </div>
+
+                    <form id="experiment-form" class="space-y-4">
+                        <!-- 학번 & 이름 입력 -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="student-id" class="block text-xs font-bold text-slate-700 mb-1.5">학번 <span class="text-rose-600">*</span></label>
+                                <input type="text" id="student-id" placeholder="예: 20421" required maxlength="10"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm font-semibold transition-all">
+                            </div>
+                            <div>
+                                <label for="student-name" class="block text-xs font-bold text-slate-700 mb-1.5">이름 <span class="text-rose-600">*</span></label>
+                                <input type="text" id="student-name" placeholder="예: 김생명" required maxlength="15"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm font-semibold transition-all">
+                            </div>
+                        </div>
+
+                        <!-- 표준 혈청 3종 응집 여부 선택 -->
+                        <div class="space-y-2.5 pt-1">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs font-bold text-slate-700">혈청별 응집 반응 선택 <span class="text-rose-600">*</span></label>
+                                <span class="text-[11px] text-slate-400">알갱이가 뭉치면 응집됨(+)</span>
+                            </div>
+
+                            <!-- 1. 항A 혈청 -->
+                            <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                                    <span class="font-bold text-xs sm:text-sm text-slate-800">항A 혈청</span>
+                                    <span class="text-[11px] text-slate-500">(응집소 α)</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiA" value="true" class="peer sr-only" checked>
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-rose-600 peer-checked:bg-rose-50/40 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full agglutinated-dots border border-rose-300 shrink-0 shadow-inner"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집됨 (+)</div>
+                                                <div class="text-[10px] text-slate-500">붉은 알갱이 뭉침</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiA" value="false" class="peer sr-only">
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-slate-800 peer-checked:bg-slate-100/70 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full smooth-liquid border border-rose-200 shrink-0 opacity-85"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집 안 됨 (-)</div>
+                                                <div class="text-[10px] text-slate-500">고른 액체 상태</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 2. 항B 혈청 -->
+                            <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                    <span class="font-bold text-xs sm:text-sm text-slate-800">항B 혈청</span>
+                                    <span class="text-[11px] text-slate-500">(응집소 β)</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiB" value="true" class="peer sr-only">
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-rose-600 peer-checked:bg-rose-50/40 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full agglutinated-dots border border-rose-300 shrink-0 shadow-inner"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집됨 (+)</div>
+                                                <div class="text-[10px] text-slate-500">붉은 알갱이 뭉침</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiB" value="false" class="peer sr-only" checked>
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-slate-800 peer-checked:bg-slate-100/70 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full smooth-liquid border border-rose-200 shrink-0 opacity-85"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집 안 됨 (-)</div>
+                                                <div class="text-[10px] text-slate-500">고른 액체 상태</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 3. 항Rh(D) 혈청 -->
+                            <div class="p-3 rounded-xl bg-slate-100/70 border border-slate-200">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                                    <span class="font-bold text-xs sm:text-sm text-slate-800">항Rh(D) 혈청</span>
+                                    <span class="text-[11px] text-slate-500">(Rh 응집소)</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiRh" value="true" class="peer sr-only" checked>
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-rose-600 peer-checked:bg-rose-50/40 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full agglutinated-dots border border-rose-300 shrink-0 shadow-inner"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집됨 (+)</div>
+                                                <div class="text-[10px] text-slate-500">붉은 알갱이 뭉침</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="antiRh" value="false" class="peer sr-only">
+                                        <div class="p-2.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-slate-800 peer-checked:bg-slate-100/70 transition-all flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full smooth-liquid border border-rose-200 shrink-0 opacity-85"></div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-slate-900">응집 안 됨 (-)</div>
+                                                <div class="text-[10px] text-slate-500">고른 액체 상태</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 실시간 자동 판정 배지 -->
+                        <div class="p-4 rounded-2xl bg-slate-900 text-white shadow-md flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] text-slate-400 font-semibold">응집 반응 자동 판정 결과</div>
+                                <div class="text-xs text-rose-300 font-bold mt-0.5" id="antigen-summary">응집원 A, Rh 응집원 보유</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span id="predicted-blood-type" class="text-xl sm:text-2xl font-black tracking-tight bg-rose-600 text-white px-3.5 py-1.5 rounded-xl shadow-sm inline-block">
+                                    Rh+ A형
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- 실험 소감 / 느낀점 -->
+                        <div>
+                            <label for="reflection" class="block text-xs font-bold text-slate-700 mb-1.5">실험 소감 및 느낀점 <span class="text-rose-600">*</span></label>
+                            <textarea id="reflection" rows="2" required maxlength="250"
+                                placeholder="예: 항A 혈청과 내 혈액이 만나 작은 알갱이처럼 뭉치는 응집 반응이 신기했다!"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm transition-all resize-none"></textarea>
+                        </div>
+
+                        <!-- 제출 버튼 -->
+                        <button type="submit"
+                            class="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-md shadow-rose-200 transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>결과 등록 및 공유 링크 생성하기</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 제출 완료 후 표시되는 [선생님 제출용 내 결과 공유 링크] 카드 -->
+                <div id="student-share-card" class="hidden bg-slate-900 text-white rounded-2xl p-5 shadow-lg border border-slate-800 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="link" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <h3 class="font-bold text-sm text-white">내 결과 공유 링크 생성 완료!</h3>
+                                <p class="text-[11px] text-slate-400">아래 버튼을 눌러 단톡방/패들렛/클래스룸에 붙여넣으세요.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-xl border border-slate-700">
+                        <input type="text" id="student-share-url" readonly
+                            class="w-full bg-transparent text-xs text-slate-300 outline-none px-1.5 font-mono">
+                        <button id="btn-copy-student-link" type="button"
+                            class="shrink-0 px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition-colors flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>복사</span>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        💡 선생님이 이 링크를 클릭하면 <strong class="text-white" id="shared-student-label">방금 입력한 결과</strong>가 학급 전체 통계 보드에 자동으로 합산됩니다.
+                    </p>
+                </div>
+            </section>
+
+            <!-- 오른쪽 컬럼 (7칸): 학급 통계 대시보드 및 실시간 보드 -->
+            <section id="section-board" class="hidden lg:block lg:col-span-7 space-y-6">
+
+                <!-- 1. 학급 혈액형 분포 통계 카드 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-6 bg-slate-900 rounded-full"></span>
+                            <h2 class="text-lg font-extrabold text-slate-900">우리 반 혈액형 분포 통계</h2>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800">
+                                총 인원 <span id="stat-total" class="text-rose-600 font-black text-sm ml-0.5">0</span>명
+                            </span>
+                            <span class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-100">
+                                Rh+ <span id="stat-rh-pos">0</span>명 · Rh- <span id="stat-rh-neg">0</span>명
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- ABO 4종 분포 막대 그래프 -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <div class="flex items-baseline justify-between mb-2">
+                                <span class="text-base font-black text-slate-900">A형</span>
+                                <span class="text-xs font-bold text-rose-600"><span id="count-A">0</span>명 (<span id="pct-A">0</span>%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="bar-A" class="h-full bg-rose-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <div class="flex items-baseline justify-between mb-2">
+                                <span class="text-base font-black text-slate-900">B형</span>
+                                <span class="text-xs font-bold text-amber-600"><span id="count-B">0</span>명 (<span id="pct-B">0</span>%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="bar-B" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <div class="flex items-baseline justify-between mb-2">
+                                <span class="text-base font-black text-slate-900">O형</span>
+                                <span class="text-xs font-bold text-teal-600"><span id="count-O">0</span>명 (<span id="pct-O">0</span>%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="bar-O" class="h-full bg-teal-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <div class="flex items-baseline justify-between mb-2">
+                                <span class="text-base font-black text-slate-900">AB형</span>
+                                <span class="text-xs font-bold text-indigo-600"><span id="count-AB">0</span>명 (<span id="pct-AB">0</span>%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="bar-AB" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 학생별 실험 기록 목록 및 선생님 관리 도구 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-6 bg-rose-600 rounded-full"></span>
+                            <h2 class="text-lg font-extrabold text-slate-900">학급 실험 기록 보드</h2>
+                        </div>
+
+                        <!-- 엑셀 저장 / 링크 합산 / 초기화 버튼 -->
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button id="btn-open-import" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors flex items-center gap-1" title="학생이 보낸 공유 링크나 코드를 붙여넣어 합산">
+                                <i data-lucide="link-2" class="w-3.5 h-3.5 text-rose-600"></i>
+                                <span>링크 합치기</span>
+                            </button>
+                            <button id="btn-export-csv" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition-colors flex items-center gap-1" title="전체 결과를 엑셀(CSV) 파일로 다운로드">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                                <span>엑셀(CSV) 저장</span>
+                            </button>
+                            <button id="btn-reset-all" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition-colors flex items-center gap-1" title="저장된 데이터 초기화">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>초기화</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 필터 및 정렬 바 -->
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2">
+                            <select id="filter-blood" class="text-xs font-bold bg-slate-100 text-slate-800 px-3 py-2 rounded-xl border border-slate-200 outline-none focus:border-slate-900">
+                                <option value="ALL">전체 혈액형 보기</option>
+                                <option value="A">A형만 보기</option>
+                                <option value="B">B형만 보기</option>
+                                <option value="O">O형만 보기</option>
+                                <option value="AB">AB형만 보기</option>
+                                <option value="Rh-">Rh- 만 보기</option>
+                            </select>
+
+                            <select id="sort-order" class="text-xs font-bold bg-slate-100 text-slate-800 px-3 py-2 rounded-xl border border-slate-200 outline-none focus:border-slate-900">
+                                <option value="studentId">학번순 정렬</option>
+                                <option value="newest">최신 등록순</option>
+                            </select>
+                        </div>
+
+                        <button id="btn-load-sample" class="text-[11px] font-bold text-slate-400 hover:text-slate-700 underline">
+                            샘플 예시 채우기
+                        </button>
+                    </div>
+
+                    <!-- 데이터 없음 안내 -->
+                    <div id="empty-state" class="hidden py-12 flex flex-col items-center justify-center text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <i data-lucide="flask-conical" class="w-10 h-10 text-slate-300 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700">표시할 실험 기록이 없습니다.</p>
+                        <p class="text-xs text-slate-500 mt-1">왼쪽에서 결과를 입력하거나 학생들의 공유 링크를 열어보세요!</p>
+                    </div>
+
+                    <!-- 결과 카드 목록 -->
+                    <div id="results-list" class="space-y-3"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- 모달 1: 실험 원리 보기 -->
+    <div id="modal-principle" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div class="flex items-center gap-2 text-slate-900">
+                    <i data-lucide="microscope" class="w-5 h-5 text-rose-600"></i>
+                    <h3 class="font-extrabold text-lg">혈액형 판별 실험 원리</h3>
+                </div>
+                <button id="btn-close-principle" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+                    <p class="font-bold text-rose-400 mb-1">💡 핵심 원리: 항원 - 항체 반응 (응집 반응)</p>
+                    <p class="text-xs text-slate-200">적혈구 표면의 <strong>응집원(항원)</strong>과 표준 혈청 속 <strong>응집소(항체)</strong>가 특이적으로 결합하면 적혈구끼리 엉켜 붉은 알갱이가 생기는 <strong>응집 반응</strong>이 일어납니다.</p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-2">1. ABO식 혈액형 판정 기준</h4>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-xs text-center">
+                            <thead class="bg-slate-100 text-slate-800 font-bold">
+                                <tr>
+                                    <th class="py-2 px-2 border-b">혈액형</th>
+                                    <th class="py-2 px-2 border-b">보유 응집원</th>
+                                    <th class="py-2 px-2 border-b text-blue-700">항A 혈청 (α)</th>
+                                    <th class="py-2 px-2 border-b text-amber-700">항B 혈청 (β)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr>
+                                    <td class="py-2 font-bold text-slate-900">A형</td>
+                                    <td>응집원 A</td>
+                                    <td class="text-rose-600 font-bold">응집됨 (+)</td>
+                                    <td class="text-slate-400">안 됨 (-)</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 font-bold text-slate-900">B형</td>
+                                    <td>응집원 B</td>
+                                    <td class="text-slate-400">안 됨 (-)</td>
+                                    <td class="text-rose-600 font-bold">응집됨 (+)</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 font-bold text-slate-900">AB형</td>
+                                    <td>응집원 A, B</td>
+                                    <td class="text-rose-600 font-bold">응집됨 (+)</td>
+                                    <td class="text-rose-600 font-bold">응집됨 (+)</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 font-bold text-slate-900">O형</td>
+                                    <td>없음</td>
+                                    <td class="text-slate-400">안 됨 (-)</td>
+                                    <td class="text-slate-400">안 됨 (-)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-1">2. Rh식 혈액형 판정 기준</h4>
+                    <ul class="list-disc list-inside text-xs space-y-1 text-slate-600">
+                        <li><strong>Rh+형:</strong> 항Rh(D) 혈청과 섞었을 때 <span class="text-rose-600 font-bold">응집됨 (+)</span> (Rh 응집원 보유)</li>
+                        <li><strong>Rh-형:</strong> 항Rh(D) 혈청과 섞었을 때 <span class="text-slate-800 font-bold">응집 안 됨 (-)</span> (Rh 응집원 없음)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button id="btn-confirm-principle" class="mt-6 w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition-colors">
+                확인했습니다
+            </button>
+        </div>
+    </div>
+
+    <!-- 모달 2: 학생 공유 링크 수동 붙여넣기 합산 (선생님 편의용) -->
+    <div id="modal-import" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div class="flex items-center gap-2 text-slate-900">
+                    <i data-lucide="link-2" class="w-5 h-5 text-rose-600"></i>
+                    <h3 class="font-extrabold text-base">공유 링크 / 데이터 합치기</h3>
+                </div>
+                <button id="btn-close-import" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 mb-3 leading-relaxed">
+                학생들이 보낸 <strong>결과 공유 링크(URL)</strong>나 전체 보드 링크를 아래에 붙여넣으면, 중복 없이 현재 학급 보드에 자동으로 추가됩니다. (여러 줄을 한 번에 붙여넣어도 됩니다!)
+            </p>
+            <textarea id="import-textarea" rows="4" placeholder="https://...?r=... 형태의 링크를 한 줄 또는 여러 줄로 붙여넣으세요."
+                class="w-full p-3 rounded-xl border border-slate-300 focus:border-slate-900 outline-none text-xs font-mono mb-4 resize-none"></textarea>
+            <div class="flex gap-2">
+                <button id="btn-cancel-import" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200">취소</button>
+                <button id="btn-submit-import" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700">보드에 합산하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 3: 초기화 / 삭제 확인 -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="font-extrabold text-base text-slate-900 mb-1">데이터를 초기화할까요?</h3>
+            <p id="confirm-desc" class="text-xs text-slate-500 mb-5">현재 보드에 저장된 모든 실험 기록이 삭제됩니다.</p>
+            <div class="flex gap-2">
+                <button id="btn-confirm-no" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200">취소</button>
+                <button id="btn-confirm-yes" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 상태 관리 및 LocalStorage + URL 압축 로직
+        // ==========================================
+        const STORAGE_KEY = 'bio_blood_typing_records_v1';
+        let records = [];
+        let confirmActionCallback = null;
+
+        // 초기 샘플 데이터 (데이터가 완전히 비어있고 URL 파라미터도 없을 때만 제공)
+        const SAMPLE_RECORDS = [
+            {
+                id: 'sample_1',
+                studentId: '20403',
+                studentName: '박지민',
+                antiA: true,
+                antiB: false,
+                antiRh: true,
+                abo: 'A',
+                rh: 'Rh+',
+                reflection: '항A 혈청에서만 붉은 응집 알갱이가 생겨서 내 혈액에 응집원 A와 Rh 응집원이 있음을 확인했다.',
+                timestamp: Date.now() - 300000
+            },
+            {
+                id: 'sample_2',
+                studentId: '20411',
+                studentName: '이서준',
+                antiA: false,
+                antiB: true,
+                antiRh: true,
+                abo: 'B',
+                rh: 'Rh+',
+                reflection: '항B 혈청과 섞자마자 순식간에 뭉치는 항원-항체 반응을 눈으로 직접 보니 교과서 내용이 완벽히 이해되었다.',
+                timestamp: Date.now() - 200000
+            },
+            {
+                id: 'sample_3',
+                studentId: '20418',
+                studentName: '최유나',
+                antiA: false,
+                antiB: false,
+                antiRh: true,
+                abo: 'O',
+                rh: 'Rh+',
+                reflection: '항A와 항B 혈청 모두 응집되지 않고 고르게 퍼져 있어서 ABO 응집원이 없는 O형이라는 것을 알았다.',
+                timestamp: Date.now() - 100000
+            }
+        ];
+
+        // 배열 데이터를 짧은 튜플 형태로 경량화하여 LZString 압축 (URL 길이 대폭 축소)
+        function encodeRecordsToParam(recordList) {
+            const compact = recordList.map(r => [
+                r.studentId,
+                r.studentName,
+                r.antiA ? 1 : 0,
+                r.antiB ? 1 : 0,
+                r.antiRh ? 1 : 0,
+                r.reflection,
+                r.timestamp || Date.now()
+            ]);
+            return LZString.compressToEncodedURIComponent(JSON.stringify(compact));
+        }
+
+        // URL 파라미터 문자열에서 레코드 배열 복원
+        function decodeRecordsFromParam(encodedStr) {
+            try {
+                if (!encodedStr) return [];
+                const jsonStr = LZString.decompressFromEncodedURIComponent(encodedStr);
+                if (!jsonStr) return [];
+                const compact = JSON.parse(jsonStr);
+                if (!Array.isArray(compact)) return [];
+
+                return compact.map(arr => {
+                    const antiA = Boolean(arr[2]);
+                    const antiB = Boolean(arr[3]);
+                    const antiRh = Boolean(arr[4]);
+                    let abo = 'O';
+                    if (antiA && antiB) abo = 'AB';
+                    else if (antiA) abo = 'A';
+                    else if (antiB) abo = 'B';
+                    const rh = antiRh ? 'Rh+' : 'Rh-';
+
+                    return {
+                        id: `${arr[0]}_${arr[1]}`,
+                        studentId: String(arr[0] || '').trim(),
+                        studentName: String(arr[1] || '').trim(),
+                        antiA,
+                        antiB,
+                        antiRh,
+                        abo,
+                        rh,
+                        reflection: String(arr[5] || '').trim(),
+                        timestamp: Number(arr[6]) || Date.now()
+                    };
+                }).filter(item => item.studentId && item.studentName);
+            } catch (e) {
+                console.error('URL 데이터 복원 실패:', e);
+                return [];
+            }
+        }
+
+        // 기본 베이스 URL 가져오기 (기존 쿼리스트링 제거)
+        function getCleanBaseUrl() {
+            return window.location.origin + window.location.pathname;
+        }
+
+        // 안전 클립보드 복사 함수 (iFrame 환경 호환)
+        function copyTextToClipboard(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (err) {
+                showToast('복사에 실패했습니다. 링크를 직접 선택해 복사해주세요.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // LocalStorage 저장
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (e) {
+                console.error('로컬 저장소 저장 실패:', e);
+            }
+        }
+
+        // 중복 방지 병합 (학번+이름 기준 최신 데이터로 덮어쓰기)
+        function mergeRecords(incomingList) {
+            if (!incomingList || incomingList.length === 0) return 0;
+            let addedOrUpdatedCount = 0;
+
+            incomingList.forEach(item => {
+                // 샘플 데이터가 들어있는 상태에서 실제 학생 데이터가 들어오면 샘플 자동 정리
+                records = records.filter(r => !String(r.id).startsWith('sample_'));
+
+                const key = `${item.studentId}_${item.studentName}`;
+                const existingIdx = records.findIndex(r => `${r.studentId}_${r.studentName}` === key);
+
+                if (existingIdx >= 0) {
+                    records[existingIdx] = { ...item, id: key };
+                } else {
+                    records.push({ ...item, id: key });
+                }
+                addedOrUpdatedCount++;
+            });
+
+            saveToStorage();
+            return addedOrUpdatedCount;
+        }
+
+        // ==========================================
+        // 2. UI 알림 및 모달 헬퍼
+        // ==========================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-slate-900 text-white border-slate-700' : 'bg-rose-600 text-white border-rose-500';
+            const icon = type === 'success' ? 'check-circle-2' : 'alert-circle';
+
+            toast.className = `${bgClass} border px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0 text-emerald-400"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function openConfirmModal(title, desc, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            confirmActionCallback = onConfirm;
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 3. 혈액형 자동 판정 로직
+        // ==========================================
+        function calculateBloodType() {
+            const antiA = document.querySelector('input[name="antiA"]:checked').value === 'true';
+            const antiB = document.querySelector('input[name="antiB"]:checked').value === 'true';
+            const antiRh = document.querySelector('input[name="antiRh"]:checked').value === 'true';
+
+            let abo = 'O';
+            if (antiA && antiB) abo = 'AB';
+            else if (antiA) abo = 'A';
+            else if (antiB) abo = 'B';
+
+            const rh = antiRh ? 'Rh+' : 'Rh-';
+            const fullType = `${rh} ${abo}형`;
+
+            const antigens = [];
+            if (antiA) antigens.push('응집원 A');
+            if (antiB) antigens.push('응집원 B');
+            if (antiRh) antigens.push('Rh 응집원');
+
+            document.getElementById('predicted-blood-type').textContent = fullType;
+            document.getElementById('antigen-summary').textContent =
+                antigens.length > 0 ? `${antigens.join(', ')} 보유` : 'ABO 및 Rh 응집원 없음';
+
+            return { antiA, antiB, antiRh, abo, rh, fullType };
+        }
+
+        document.querySelectorAll('input[name="antiA"], input[name="antiB"], input[name="antiRh"]').forEach(el => {
+            el.addEventListener('change', calculateBloodType);
+        });
+
+        // ==========================================
+        // 4. 대시보드 및 통계 렌더링
+        // ==========================================
+        function renderDashboard() {
+            const total = records.length;
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('mobile-count-badge').textContent = total;
+
+            const counts = { A: 0, B: 0, O: 0, AB: 0 };
+            let rhPos = 0;
+            let rhNeg = 0;
+
+            records.forEach(r => {
+                if (counts[r.abo] !== undefined) counts[r.abo]++;
+                if (r.rh === 'Rh+') rhPos++;
+                else rhNeg++;
+            });
+
+            document.getElementById('stat-rh-pos').textContent = rhPos;
+            document.getElementById('stat-rh-neg').textContent = rhNeg;
+
+            ['A', 'B', 'O', 'AB'].forEach(type => {
+                const cnt = counts[type];
+                const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+                document.getElementById(`count-${type}`).textContent = cnt;
+                document.getElementById(`pct-${type}`).textContent = pct;
+                document.getElementById(`bar-${type}`).style.width = `${pct}%`;
+            });
+
+            // 필터 & 정렬
+            const filterVal = document.getElementById('filter-blood').value;
+            const sortVal = document.getElementById('sort-order').value;
+
+            let filtered = records.filter(r => {
+                if (filterVal === 'ALL') return true;
+                if (filterVal === 'Rh-') return r.rh === 'Rh-';
+                return r.abo === filterVal;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortVal === 'studentId') {
+                    return String(a.studentId).localeCompare(String(b.studentId), undefined, { numeric: true });
+                }
+                return (b.timestamp || 0) - (a.timestamp || 0);
+            });
+
+            const listEl = document.getElementById('results-list');
+            const emptyEl = document.getElementById('empty-state');
+            listEl.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            filtered.forEach(item => {
+                let badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
+                if (item.abo === 'B') badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
+                else if (item.abo === 'O') badgeClass = 'bg-teal-100 text-teal-800 border-teal-200';
+                else if (item.abo === 'AB') badgeClass = 'bg-indigo-100 text-indigo-700 border-indigo-200';
+
+                const isSample = String(item.id).startsWith('sample_');
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-sm transition-all';
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold tracking-wide">
+                                ${escapeHTML(item.studentId)}
+                            </span>
+                            <span class="font-extrabold text-slate-900 text-sm sm:text-base">${escapeHTML(item.studentName)}</span>
+                            ${isSample ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">예시 데이터</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-3 py-1 rounded-xl text-xs sm:text-sm font-black border ${badgeClass}">
+                                ${escapeHTML(item.rh)} ${escapeHTML(item.abo)}형
+                            </span>
+                            <button data-share-id="${escapeHTML(item.id)}" class="btn-share-single p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors" title="이 학생의 결과 공유 링크 복사">
+                                <i data-lucide="link" class="w-4 h-4"></i>
+                            </button>
+                            <button data-del-id="${escapeHTML(item.id)}" class="btn-delete-single p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="이 기록 삭제">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                        <div class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between text-xs">
+                            <span class="text-slate-500 font-semibold">항A 혈청</span>
+                            <span class="font-extrabold ${item.antiA ? 'text-rose-600' : 'text-slate-400'}">
+                                ${item.antiA ? '응집 (+)' : '안 됨 (-)'}
+                            </span>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between text-xs">
+                            <span class="text-slate-500 font-semibold">항B 혈청</span>
+                            <span class="font-extrabold ${item.antiB ? 'text-rose-600' : 'text-slate-400'}">
+                                ${item.antiB ? '응집 (+)' : '안 됨 (-)'}
+                            </span>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between text-xs">
+                            <span class="text-slate-500 font-semibold">항Rh(D)</span>
+                            <span class="font-extrabold ${item.antiRh ? 'text-rose-600' : 'text-slate-400'}">
+                                ${item.antiRh ? '응집 (+)' : '안 됨 (-)'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-white border border-slate-200/60 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        <span class="text-slate-400 font-bold mr-1">소감:</span>${escapeHTML(item.reflection)}
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+
+            // 개별 공유 버튼 이벤트
+            document.querySelectorAll('.btn-share-single').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-share-id');
+                    const target = records.find(r => r.id === id);
+                    if (!target) return;
+                    const encoded = encodeRecordsToParam([target]);
+                    const shareUrl = `${getCleanBaseUrl()}?r=${encoded}`;
+                    copyTextToClipboard(shareUrl, `${target.studentName} 학생의 결과 공유 링크가 복사되었습니다!`);
+                });
+            });
+
+            // 개별 삭제 버튼 이벤트
+            document.querySelectorAll('.btn-delete-single').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-del-id');
+                    const target = records.find(r => r.id === id);
+                    if (!target) return;
+                    openConfirmModal(
+                        `${target.studentName} 학생의 기록을 삭제할까요?`,
+                        '삭제한 기록은 현재 보드에서 제거됩니다.',
+                        () => {
+                            records = records.filter(r => r.id !== id);
+                            saveToStorage();
+                            renderDashboard();
+                            showToast('기록이 삭제되었습니다.');
+                        }
+                    );
+                });
+            });
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 5. 이벤트 리스너 및 초기화
+        // ==========================================
+        // 학생 실험 결과 폼 제출
+        document.getElementById('experiment-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const studentId = document.getElementById('student-id').value.trim();
+            const studentName = document.getElementById('student-name').value.trim();
+            const reflection = document.getElementById('reflection').value.trim();
+
+            if (!studentId || !studentName || !reflection) {
+                showToast('학번, 이름, 실험 소감을 모두 입력해주세요.', 'error');
+                return;
+            }
+
+            const { antiA, antiB, antiRh, abo, rh, fullType } = calculateBloodType();
+            const newRecord = {
+                id: `${studentId}_${studentName}`,
+                studentId,
+                studentName,
+                antiA,
+                antiB,
+                antiRh,
+                abo,
+                rh,
+                reflection,
+                timestamp: Date.now()
+            };
+
+            mergeRecords([newRecord]);
+            renderDashboard();
+
+            // 제출 직후 학생 공유 링크 카드 표시 및 URL 세팅
+            const encodedSingle = encodeRecordsToParam([newRecord]);
+            const singleShareUrl = `${getCleanBaseUrl()}?r=${encodedSingle}`;
+            document.getElementById('student-share-url').value = singleShareUrl;
+            document.getElementById('shared-student-label').textContent = `${studentId} ${studentName} (${fullType})`;
+            document.getElementById('student-share-card').classList.remove('hidden');
+
+            showToast(`${studentName} 학생의 결과가 등록되었습니다! 아래 공유 링크를 복사해 제출하세요.`);
+
+            // 입력란 비우기
+            document.getElementById('student-id').value = '';
+            document.getElementById('student-name').value = '';
+            document.getElementById('reflection').value = '';
+        });
+
+        // 학생 공유 링크 복사 버튼
+        document.getElementById('btn-copy-student-link').addEventListener('click', () => {
+            const url = document.getElementById('student-share-url').value;
+            copyTextToClipboard(url, '내 결과 공유 링크가 복사되었습니다! 선생님께 전달하세요.');
+        });
+
+        // 상단 [현재 학급 보드 링크 복사] 버튼 (전체 데이터 압축 공유)
+        document.getElementById('btn-share-board').addEventListener('click', () => {
+            if (records.length === 0) {
+                showToast('공유할 실험 결과가 아직 없습니다.', 'error');
+                return;
+            }
+            const encodedBoard = encodeRecordsToParam(records);
+            const boardUrl = `${getCleanBaseUrl()}?board=${encodedBoard}`;
+            copyTextToClipboard(boardUrl, `학급 전체 결과(${records.length}명)가 담긴 보드 링크가 복사되었습니다!`);
+        });
+
+        // [링크 합치기] 모달 열기/처리
+        const modalImport = document.getElementById('modal-import');
+        document.getElementById('btn-open-import').addEventListener('click', () => {
+            document.getElementById('import-textarea').value = '';
+            modalImport.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-import').addEventListener('click', () => modalImport.classList.add('hidden'));
+        document.getElementById('btn-cancel-import').addEventListener('click', () => modalImport.classList.add('hidden'));
+
+        document.getElementById('btn-submit-import').addEventListener('click', () => {
+            const rawText = document.getElementById('import-textarea').value.trim();
+            if (!rawText) {
+                showToast('붙여넣을 링크가 비어 있습니다.', 'error');
+                return;
+            }
+
+            // 여러 줄의 텍스트에서 ?r=... 또는 ?board=... 파라미터 추출
+            const regex = /[?&](?:r|board)=([A-Za-z0-9\-_+=$]+)/g;
+            let match;
+            let totalMerged = 0;
+
+            while ((match = regex.exec(rawText)) !== null) {
+                const decoded = decodeRecordsFromParam(match[1]);
+                totalMerged += mergeRecords(decoded);
+            }
+
+            if (totalMerged > 0) {
+                renderDashboard();
+                modalImport.classList.add('hidden');
+                showToast(`총 ${totalMerged}건의 실험 결과가 학급 보드에 합산되었습니다!`);
+            } else {
+                showToast('유효한 실험 공유 링크를 찾지 못했습니다. 링크 전체가 복사되었는지 확인해주세요.', 'error');
+            }
+        });
+
+        // 엑셀(CSV) 다운로드
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+            if (records.length === 0) {
+                showToast('저장할 실험 데이터가 없습니다.', 'error');
+                return;
+            }
+            const sorted = [...records].sort((a, b) =>
+                String(a.studentId).localeCompare(String(b.studentId), undefined, { numeric: true })
+            );
+            const headers = ['학번', '이름', '항A 혈청', '항B 혈청', '항Rh(D) 혈청', 'Rh식', 'ABO식', '최종 혈액형', '실험 소감'];
+            const rows = sorted.map(r => [
+                `"${String(r.studentId).replace(/"/g, '""')}"`,
+                `"${String(r.studentName).replace(/"/g, '""')}"`,
+                r.antiA ? '응집됨(+)' : '응집안됨(-)',
+                r.antiB ? '응집됨(+)' : '응집안됨(-)',
+                r.antiRh ? '응집됨(+)' : '응집안됨(-)',
+                r.rh,
+                `${r.abo}형`,
+                `${r.rh} ${r.abo}형`,
+                `"${String(r.reflection).replace(/"/g, '""').replace(/\n/g, ' ')}"`
+            ]);
+            const csv = '\uFEFF' + [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `혈액형_판별_실험결과_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('엑셀(CSV) 파일이 다운로드되었습니다.');
+        });
+
+        // 전체 초기화 버튼
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+            openConfirmModal(
+                '모든 실험 기록을 초기화할까요?',
+                '현재 브라우저에 저장된 학급 전체 기록이 삭제됩니다.',
+                () => {
+                    records = [];
+                    saveToStorage();
+                    renderDashboard();
+                    document.getElementById('student-share-card').classList.add('hidden');
+                    // 주소창 쿼리 파라미터도 깨끗하게 정리
+                    window.history.replaceState({}, '', getCleanBaseUrl());
+                    showToast('모든 실험 기록이 초기화되었습니다.');
+                }
+            );
+        });
+
+        // 샘플 예시 채우기 버튼
+        document.getElementById('btn-load-sample').addEventListener('click', () => {
+            mergeRecords(SAMPLE_RECORDS);
+            renderDashboard();
+            showToast('예시 데이터 3건이 채워졌습니다.');
+        });
+
+        // 확인 모달 버튼
+        document.getElementById('btn-confirm-no').addEventListener('click', () => {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            confirmActionCallback = null;
+        });
+        document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            if (confirmActionCallback) confirmActionCallback();
+            confirmActionCallback = null;
+        });
+
+        // 실험 원리 모달 제어
+        const modalPrinciple = document.getElementById('modal-principle');
+        document.getElementById('btn-open-principle').addEventListener('click', () => modalPrinciple.classList.remove('hidden'));
+        document.getElementById('btn-close-principle').addEventListener('click', () => modalPrinciple.classList.add('hidden'));
+        document.getElementById('btn-confirm-principle').addEventListener('click', () => modalPrinciple.classList.add('hidden'));
+
+        // 필터 & 정렬 변경 이벤트
+        document.getElementById('filter-blood').addEventListener('change', renderDashboard);
+        document.getElementById('sort-order').addEventListener('change', renderDashboard);
+
+        // 모바일 탭 전환
+        const tabWrite = document.getElementById('tab-write');
+        const tabBoard = document.getElementById('tab-board');
+        const sectionForm = document.getElementById('section-form');
+        const sectionBoard = document.getElementById('section-board');
+
+        tabWrite.addEventListener('click', () => {
+            sectionForm.classList.remove('hidden');
+            sectionBoard.classList.add('hidden');
+            tabWrite.className = 'flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all flex items-center justify-center gap-1.5';
+            tabBoard.className = 'flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5';
+        });
+
+        tabBoard.addEventListener('click', () => {
+            sectionForm.classList.add('hidden');
+            sectionBoard.classList.remove('hidden');
+            tabBoard.className = 'flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all flex items-center justify-center gap-1.5';
+            tabWrite.className = 'flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5';
+        });
+
+        // 상단 알림 배너 닫기
+        document.getElementById('btn-close-banner').addEventListener('click', () => {
+            document.getElementById('import-banner').classList.add('hidden');
+        });
+
+        // 앱 시작 시 초기화 (0.1초 즉시 실행)
+        function init() {
+            lucide.createIcons();
+            calculateBloodType();
+
+            // 1. 기존 LocalStorage 데이터 불러오기
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) records = parsed;
+                }
+            } catch (e) {
+                records = [];
+            }
+
+            // 2. URL 파라미터(?r=... 또는 ?board=...) 확인 및 자동 병합
+            const params = new URLSearchParams(window.location.search);
+            const singleParam = params.get('r');
+            const boardParam = params.get('board');
+            let importedCount = 0;
+
+            if (boardParam) {
+                const decodedBoard = decodeRecordsFromParam(boardParam);
+                importedCount += mergeRecords(decodedBoard);
+            }
+            if (singleParam) {
+                const decodedSingle = decodeRecordsFromParam(singleParam);
+                importedCount += mergeRecords(decodedSingle);
+            }
+
+            if (importedCount > 0) {
+                const banner = document.getElementById('import-banner');
+                document.getElementById('import-banner-text').textContent =
+                    `공유 링크에서 ${importedCount}건의 실험 결과가 학급 보드에 자동으로 합산되었습니다!`;
+                banner.classList.remove('hidden');
+                // 새로고침 시 중복 알림 방지를 위해 URL 파라미터 정리
+                window.history.replaceState({}, '', getCleanBaseUrl());
+            } else if (records.length === 0) {
+                // 처음 접속했고 저장된 데이터가 전혀 없으면 샘플 3건 표시
+                records = [...SAMPLE_RECORDS];
+                saveToStorage();
+            }
+
+            renderDashboard();
+        }
+
+        init();
+    </script>
+</body>
+</html>
