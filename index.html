@@ -552,44 +552,7 @@
         let confirmActionCallback = null;
 
         // 초기 샘플 데이터 (데이터가 완전히 비어있고 URL 파라미터도 없을 때만 제공)
-        const SAMPLE_RECORDS = [
-            {
-                id: 'sample_1',
-                studentId: '20403',
-                studentName: '박지민',
-                antiA: true,
-                antiB: false,
-                antiRh: true,
-                abo: 'A',
-                rh: 'Rh+',
-                reflection: '항A 혈청에서만 붉은 응집 알갱이가 생겨서 내 혈액에 응집원 A와 Rh 응집원이 있음을 확인했다.',
-                timestamp: Date.now() - 300000
-            },
-            {
-                id: 'sample_2',
-                studentId: '20411',
-                studentName: '이서준',
-                antiA: false,
-                antiB: true,
-                antiRh: true,
-                abo: 'B',
-                rh: 'Rh+',
-                reflection: '항B 혈청과 섞자마자 순식간에 뭉치는 항원-항체 반응을 눈으로 직접 보니 교과서 내용이 완벽히 이해되었다.',
-                timestamp: Date.now() - 200000
-            },
-            {
-                id: 'sample_3',
-                studentId: '20418',
-                studentName: '최유나',
-                antiA: false,
-                antiB: false,
-                antiRh: true,
-                abo: 'O',
-                rh: 'Rh+',
-                reflection: '항A와 항B 혈청 모두 응집되지 않고 고르게 퍼져 있어서 ABO 응집원이 없는 O형이라는 것을 알았다.',
-                timestamp: Date.now() - 100000
-            }
-        ];
+        const SAMPLE_RECORDS = [];
 
         // 배열 데이터를 짧은 튜플 형태로 경량화하여 LZString 압축 (URL 길이 대폭 축소)
         function encodeRecordsToParam(recordList) {
